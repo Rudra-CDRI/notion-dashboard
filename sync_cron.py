@@ -398,22 +398,6 @@ LIFESTYLE_HABITS = [
         "type": "TASK",
         "notes": "Morning hygiene habit.",
     },
-    {
-        "title": "Morning: Simple skincare routine",
-        "aliases": ["Apply a simple morning skincare routine", "Simple morning skincare routine"],
-        "area": "PERSONAL",
-        "priority": "P2 - MEDIUM",
-        "type": "TASK",
-        "notes": "Keep it basic: gentle cleanser/face wash, moisturiser, and broad-spectrum SPF 30+ sunscreen when going out or exposed to daylight. Adjust if irritation occurs.",
-    },
-    {
-        "title": "Morning: Quick hair-grooming routine",
-        "aliases": ["Complete a quick hair-grooming routine", "Quick hair-grooming routine"],
-        "area": "PERSONAL",
-        "priority": "P2 - MEDIUM",
-        "type": "TASK",
-        "notes": "Comb/style hair, check overall neatness, and maintain a clean, presentable appearance.",
-    },
     # Evening hygiene (Evening preparation for sleep is already tracked above)
     {
         "title": "Evening: Brush teeth",
@@ -429,19 +413,7 @@ LIFESTYLE_HABITS = [
         "area": "PERSONAL",
         "priority": "P2 - MEDIUM",
         "type": "TASK",
-        "notes": "Remove sweat, dirt, and sunscreen. No fixed bedtime.",
-    },
-    {
-        "title": "Evening: Apply moisturiser after washing face",
-        "aliases": [
-            "Apply moisturiser after washing face",
-            "Apply moisturizer after washing face",
-            "Evening: Apply moisturizer after washing face",
-        ],
-        "area": "PERSONAL",
-        "priority": "P2 - MEDIUM",
-        "type": "TASK",
-        "notes": "Keep it simple and adapt to skin tolerance. No fixed bedtime.",
+        "notes": "Remove sweat and dirt before winding down for sleep. No fixed bedtime.",
     },
     # Learning and personal development
     {
