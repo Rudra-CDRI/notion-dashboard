@@ -7,7 +7,7 @@ import time
 import urllib.request
 import urllib.error
 import subprocess
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from difflib import SequenceMatcher
 
@@ -170,9 +170,10 @@ def get_all_pages(source_id):
         next_cursor = res.get("next_cursor")
     return pages
 
-today = datetime.now().strftime("%Y-%m-%d")
-today_dt = datetime.now()
-print(f"Running sync for {today}...")
+IST = timezone(timedelta(hours=5, minutes=30))
+today_dt = datetime.now(IST).replace(tzinfo=None)
+today = today_dt.strftime("%Y-%m-%d")
+print(f"Running sync for {today} (IST)...")
 
 print("Fetching all tasks...")
 tasks = get_all_pages(MASTER_TASKS_DS)
@@ -246,6 +247,255 @@ else:
     print("  No duplicate tasks found on any date.")
 
 # ---------------------------------------------------------------
+# PART 1A: DAILY LIFESTYLE HABITS (6:00 AM IST)
+# ---------------------------------------------------------------
+def _rt(text, bold=False):
+    obj = {"type": "text", "text": {"content": text}}
+    if bold:
+        obj["annotations"] = {"bold": True}
+    return obj
+
+def _h2(text):
+    return {"object": "block", "type": "heading_2", "heading_2": {"rich_text": [_rt(text)]}}
+
+def _para(text):
+    return {"object": "block", "type": "paragraph", "paragraph": {"rich_text": [_rt(text)]}}
+
+def _bullet(lead, body):
+    return {
+        "object": "block",
+        "type": "bulleted_list_item",
+        "bulleted_list_item": {"rich_text": [_rt(lead, bold=True), _rt(body)]}
+    }
+
+CASUAL_EXERCISE_BLOCKS = [
+    _h2("Suggested 30-minute casual exercise routine"),
+    _para(
+        "The 30 minutes can be accumulated in short chunks across the day rather than completed in one sitting. "
+        "Keep the intensity comfortable."
+    ),
+    _bullet("5 min — gentle warm-up: ", "easy marching in place, shoulder rolls, and comfortable arm circles."),
+    _bullet(
+        "5 min — upper-back and shoulder mobility: ",
+        "wall angels (2 × 8), scapular squeezes (2 × 10), and gentle chin tucks (2 × 8; hold each for 3–5 seconds)."
+    ),
+    _bullet(
+        "10 min — trunk and hip strength: ",
+        "bird-dogs (2 × 8 per side), glute bridges (2 × 10), and dead bugs (2 × 8 per side), with controlled movement."
+    ),
+    _bullet(
+        "5 min — mobility: ",
+        "cat-cow (8–10 comfortable repetitions) and a gentle hip-flexor stretch (20–30 seconds per side)."
+    ),
+    _bullet("5 min — easy walk or cooldown.", ""),
+    _para(
+        "Keep all movements comfortable and controlled; do not force stretches or push through pain. "
+        "This routine is a light starting point, not a high-intensity workout. "
+        "The separate 50-push-up target can be spread across the day."
+    ),
+]
+
+HABIT_RECURRING_RULE = "Daily (Antigravity 6:00 AM IST)"
+
+LIFESTYLE_HABITS = [
+    # Core daily habits (deduplicated with morning reset & evening hygiene items)
+    {
+        "title": "Make the bed",
+        "aliases": ["Make the bed immediately after getting up"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Complete immediately after getting up.",
+    },
+    {
+        "title": "Drink one full bottle of water",
+        "aliases": ["Drink 1 full bottle of water"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Use your usual bottle; no fixed bottle capacity assumed.",
+    },
+    {
+        "title": "Morning sunlight (10–15 min)",
+        "aliases": [
+            "Get 10-15 minutes of morning sunlight",
+            "Get 10–15 minutes of morning sunlight",
+            "10-15 minutes of morning sunlight",
+        ],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Gentle outdoor/light exposure habit (10–15 minutes in the morning).",
+    },
+    {
+        "title": "Walk at least 10,000 steps",
+        "aliases": ["Walk 10,000 steps", "10,000 steps"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Daily minimum step target.",
+    },
+    {
+        "title": "Casual exercise (30 min)",
+        "aliases": ["Complete 30 minutes of casual exercise", "30 minutes of casual exercise"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Flexible timing; may be split into short sessions throughout the day. Keep intensity comfortable. See page body for the repeatable 5-part routine.",
+        "body_blocks": CASUAL_EXERCISE_BLOCKS,
+    },
+    {
+        "title": "Complete 50 push-ups total",
+        "aliases": ["50 push-ups", "Complete 50 push-ups", "50 push-ups total"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "May be split into manageable sets across the day. Use knee or incline push-ups if needed to maintain good form.",
+    },
+    {
+        "title": "Sweep the room",
+        "aliases": [],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Daily housekeeping task.",
+    },
+    {
+        "title": "Evening preparation for sleep",
+        "aliases": ["Evening preparation/reset", "Evening preparation / reset"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Before going to sleep: tidy the immediate area, prepare clothes/items for tomorrow, and set up the bed. No fixed bedtime.",
+    },
+    # Morning reset and grooming (Make the bed is already tracked above)
+    {
+        "title": "Morning: Clear and organise study desk",
+        "aliases": [
+            "Clear and organise the study desk",
+            "Clear and organize the study desk",
+            "Clear and organise the study desk every morning",
+            "Clear and organize the study desk every morning",
+        ],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Put away clutter, arrange essentials, and leave the surface ready to work. Kept separate from the evening tidy-up.",
+    },
+    {
+        "title": "Morning: Brush teeth",
+        "aliases": ["Brush teeth in the morning"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Morning hygiene habit.",
+    },
+    {
+        "title": "Morning: Wash face",
+        "aliases": ["Wash face in the morning"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Morning hygiene habit.",
+    },
+    {
+        "title": "Morning: Simple skincare routine",
+        "aliases": ["Apply a simple morning skincare routine", "Simple morning skincare routine"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Keep it basic: gentle cleanser/face wash, moisturiser, and broad-spectrum SPF 30+ sunscreen when going out or exposed to daylight. Adjust if irritation occurs.",
+    },
+    {
+        "title": "Morning: Quick hair-grooming routine",
+        "aliases": ["Complete a quick hair-grooming routine", "Quick hair-grooming routine"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Comb/style hair, check overall neatness, and maintain a clean, presentable appearance.",
+    },
+    # Evening hygiene (Evening preparation for sleep is already tracked above)
+    {
+        "title": "Evening: Brush teeth",
+        "aliases": ["Brush teeth before winding down for sleep", "Brush teeth in the evening"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Brush teeth before winding down for sleep. No fixed bedtime.",
+    },
+    {
+        "title": "Evening: Wash face",
+        "aliases": ["Wash face in the evening"],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Remove sweat, dirt, and sunscreen. No fixed bedtime.",
+    },
+    {
+        "title": "Evening: Apply moisturiser after washing face",
+        "aliases": [
+            "Apply moisturiser after washing face",
+            "Apply moisturizer after washing face",
+            "Evening: Apply moisturizer after washing face",
+        ],
+        "area": "PERSONAL",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Keep it simple and adapt to skin tolerance. No fixed bedtime.",
+    },
+    # Learning and personal development
+    {
+        "title": "Robotics learning (20 min)",
+        "aliases": [
+            "Spend 20 minutes learning something related to robotics",
+            "20 minutes robotics learning",
+        ],
+        "area": "TUTORIAL CADENCE",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Spend 20 minutes learning something related to robotics (e.g., ROS 2, controls, SLAM, perception, simulation, embedded systems, or a research paper).",
+    },
+    {
+        "title": "Record one robotics learning takeaway",
+        "aliases": [
+            "Record one useful takeaway or a short note from the 20-minute learning session",
+            "Record one takeaway from robotics learning",
+        ],
+        "area": "TUTORIAL CADENCE",
+        "priority": "P2 - MEDIUM",
+        "type": "TASK",
+        "notes": "Write one useful takeaway or short note from today's 20-minute robotics learning session.",
+        "body_blocks": [
+            _h2("Today's takeaway"),
+            _para("Record one useful takeaway or a short note from today's 20-minute robotics learning session below:"),
+        ],
+    },
+]
+
+def _rich_text_plain(props, field_name):
+    items = props.get(field_name, {}).get("rich_text", [])
+    return "".join(x.get("plain_text", "") for x in items).strip()
+
+print("\n--- PART 1A: Daily Lifestyle Habits ---")
+
+# Build index of today's existing pages (norm_base -> page dict) for reuse/update
+today_pages_by_norm = {}
+for page in tasks:
+    props = page.get('properties', {})
+    date_prop = props.get('PLANNED DATE', {}).get('date')
+    d_start = date_prop.get('start', '')[:10] if date_prop else ''
+    if not date_prop or d_start != today:
+        continue
+    title_prop = props.get('TASK', {}).get('title', [])
+    if not title_prop:
+        continue
+    raw_t = ''.join([t.get('plain_text', '') for t in title_prop]).strip()
+    _, base = extract_base_name(raw_t)
+    nb = normalize(base)
+    if nb and nb not in today_pages_by_norm:
+        today_pages_by_norm[nb] = page
+
+# ---------------------------------------------------------------
 # PART 1: RECURRING TASKS
 # ---------------------------------------------------------------
 print("\n--- PART 1: Recurring Tasks ---")
@@ -291,6 +541,99 @@ for page in tasks:
         }
 
 recurring_base_names = set(recurring_templates.keys())
+
+# Ensure every daily lifestyle habit exists (updating/reusing existing ones without duplicates)
+print(f"  Ensuring {len(LIFESTYLE_HABITS)} daily lifestyle habits...")
+for habit in LIFESTYLE_HABITS:
+    canonical_title = habit["title"]
+    candidate_keys = {normalize(canonical_title)} | {normalize(a) for a in habit.get("aliases", [])}
+    recurring_base_names.update(candidate_keys)
+
+    matched_page = None
+    matched_key = None
+    for ck in candidate_keys:
+        if ck in today_pages_by_norm:
+            matched_page = today_pages_by_norm[ck]
+            matched_key = ck
+            break
+
+    if matched_page:
+        page_id = matched_page["id"]
+        props = matched_page.get("properties", {})
+        patch_props = {}
+        cur_rep = (props.get("REPEAT", {}).get("select") or {}).get("name")
+        cur_area = (props.get("AREA", {}).get("select") or {}).get("name")
+        cur_prio = (props.get("PRIORITY", {}).get("select") or {}).get("name")
+        cur_type = (props.get("TYPE", {}).get("select") or {}).get("name")
+        cur_delayed = (props.get("Delayed", {}).get("select") or {}).get("name")
+        cur_notes = _rich_text_plain(props, "NOTES")
+        cur_rule = _rich_text_plain(props, "RECURRING RULE")
+
+        if cur_rep != "DAILY":
+            patch_props["REPEAT"] = {"select": {"name": "DAILY"}}
+        if cur_area != habit["area"]:
+            patch_props["AREA"] = {"select": {"name": habit["area"]}}
+        if not cur_prio:
+            patch_props["PRIORITY"] = {"select": {"name": habit["priority"]}}
+        if cur_type != habit["type"]:
+            patch_props["TYPE"] = {"select": {"name": habit["type"]}}
+        if cur_delayed != "No":
+            patch_props["Delayed"] = {"select": {"name": "No"}}
+        if not cur_notes and habit.get("notes"):
+            patch_props["NOTES"] = {"rich_text": [{"text": {"content": habit["notes"]}}]}
+        if not cur_rule:
+            patch_props["RECURRING RULE"] = {"rich_text": [{"text": {"content": HABIT_RECURRING_RULE}}]}
+
+        if patch_props:
+            print(f"  Updating existing habit today: {canonical_title} ({', '.join(patch_props.keys())})")
+            time.sleep(0.35)
+            notion_request(f"pages/{page_id}", method="PATCH", data={"properties": patch_props})
+        else:
+            print(f"  Already exists today: {canonical_title}")
+
+        if habit.get("body_blocks"):
+            time.sleep(0.35)
+            children_res = notion_request(f"blocks/{page_id}/children?page_size=20", method="GET")
+            existing_children = (children_res or {}).get("results", [])
+            if not existing_children:
+                print(f"    Populating page content for: {canonical_title}")
+                time.sleep(0.35)
+                notion_request(f"blocks/{page_id}/children", method="PATCH", data={"children": habit["body_blocks"]})
+
+        existing_today_titles.update(candidate_keys)
+        existing_today_base_names.update(candidate_keys)
+        if matched_key:
+            existing_today_titles.add(matched_key)
+            existing_today_base_names.add(matched_key)
+    else:
+        new_props = {
+            "TASK": {"title": [{"text": {"content": canonical_title}}]},
+            "PLANNED DATE": {"date": {"start": today}},
+            "STATUS": {"checkbox": False},
+            "REPEAT": {"select": {"name": "DAILY"}},
+            "Delayed": {"select": {"name": "No"}},
+            "AREA": {"select": {"name": habit["area"]}},
+            "PRIORITY": {"select": {"name": habit["priority"]}},
+            "TYPE": {"select": {"name": habit["type"]}},
+            "RECURRING RULE": {"rich_text": [{"text": {"content": HABIT_RECURRING_RULE}}]},
+        }
+        if habit.get("notes"):
+            new_props["NOTES"] = {"rich_text": [{"text": {"content": habit["notes"]}}]}
+
+        payload = {
+            "parent": {"data_source_id": MASTER_TASKS_DS},
+            "properties": new_props,
+        }
+        if habit.get("body_blocks"):
+            payload["children"] = habit["body_blocks"]
+
+        print(f"  Creating daily habit: {canonical_title}")
+        time.sleep(0.35)
+        res = notion_request("pages", method="POST", data=payload)
+        if res:
+            today_pages_by_norm[normalize(canonical_title)] = res
+            existing_today_titles.update(candidate_keys)
+            existing_today_base_names.update(candidate_keys)
 
 for norm_key, tmpl in recurring_templates.items():
     title = tmpl['title']
